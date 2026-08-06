@@ -1,0 +1,1 @@
+time[s] s_ego[m] vx_ego[m/s] s_planner[m] vx_planner[m/s]

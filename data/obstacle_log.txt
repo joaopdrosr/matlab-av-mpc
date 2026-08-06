@@ -1,0 +1,1 @@
+time[s] s_ego[m] num_obstacles obs1_s obs1_ye obs1_dist obs2_s obs2_ye obs2_dist obs3_s obs3_ye obs3_dist obs4_s obs4_ye obs4_dist
