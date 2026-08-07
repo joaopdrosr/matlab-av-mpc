@@ -136,10 +136,10 @@ Hmiqp = (Hmiqp+Hmiqp')/2;
 vartype = [[repmat('C',NvarU,1)];[repmat('B',Ndec,1)]];  
 
 % valores numéricos (DM) - usados só na hora de resolver
-Hd = py.casadi.DM(Hmiqp);
-Ad = py.casadi.DM(Amiqp);
-fd = py.casadi.DM(fmiqp);
-bd = py.casadi.DM(bmiqp);
+% Hd = py.casadi.DM(Hmiqp);
+% Ad = py.casadi.DM(Amiqp);
+% fd = py.casadi.DM(fmiqp);
+% bd = py.casadi.DM(bmiqp);
 
 % % qp struct na CRIAÇÃO do solver: precisa de SPARSITY, não dos valores
 % qp = struct;

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+  <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="4.5" width="2.5" maxSpeed="25.0"/>
+  <route id="r0" edges="road"/>
+  <vehicle id="v0" type="car" route="r0" depart="0" departLane="0" departPos="30.00" departSpeed="17.50" maxSpeed="17.50"/>
+  <vehicle id="v1" type="car" route="r0" depart="0" departLane="0" departPos="80.00" departSpeed="17.25" maxSpeed="17.25"/>
+  <vehicle id="v2" type="car" route="r0" depart="0" departLane="0" departPos="150.00" departSpeed="13.25" maxSpeed="13.25"/>
+  <vehicle id="v3" type="car" route="r0" depart="0" departLane="0" departPos="250.00" departSpeed="17.00" maxSpeed="17.00"/>
+  <vehicle id="v4" type="car" route="r0" depart="0" departLane="0" departPos="400.00" departSpeed="15.25" maxSpeed="15.25"/>
+  <vehicle id="v5" type="car" route="r0" depart="0" departLane="1" departPos="50.00" departSpeed="18.50" maxSpeed="18.50"/>
+  <vehicle id="v6" type="car" route="r0" depart="0" departLane="1" departPos="120.00" departSpeed="15.50" maxSpeed="15.50"/>
+  <vehicle id="v7" type="car" route="r0" depart="0" departLane="1" departPos="200.00" departSpeed="16.50" maxSpeed="16.50"/>
+  <vehicle id="v8" type="car" route="r0" depart="0" departLane="1" departPos="350.00" departSpeed="16.50" maxSpeed="16.50"/>
+  <vehicle id="v9" type="car" route="r0" depart="0" departLane="2" departPos="60.00" departSpeed="21.50" maxSpeed="21.50"/>
+  <vehicle id="v10" type="car" route="r0" depart="0" departLane="2" departPos="130.00" departSpeed="20.50" maxSpeed="20.50"/>
+  <vehicle id="v11" type="car" route="r0" depart="0" departLane="2" departPos="220.00" departSpeed="22.50" maxSpeed="22.50"/>
+  <vehicle id="v12" type="car" route="r0" depart="0" departLane="2" departPos="380.00" departSpeed="21.25" maxSpeed="21.25"/>
+  <vehicle id="v13" type="car" route="r0" depart="0" departLane="3" departPos="70.00" departSpeed="22.50" maxSpeed="22.50"/>
+  <vehicle id="v14" type="car" route="r0" depart="0" departLane="3" departPos="160.00" departSpeed="20.50" maxSpeed="20.50"/>
+  <vehicle id="v15" type="car" route="r0" depart="0" departLane="3" departPos="300.00" departSpeed="20.75" maxSpeed="20.75"/>
+</routes>

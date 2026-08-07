@@ -75,7 +75,7 @@ for i=2:M,
     Tn = [Tn column(1:2*M,:)];
 end
 % Implementation of the obstacle avoidance constraints
-Mi = 10000;    % large constant value
+Mi = 1e5;    % large constant value
 % CORRIGIDO: C_aux/D_aux/S_ineq replicados por obstaculo. G_x,G_y sao os
 % mesmos para qualquer obstaculo (dinamica do veiculo nao muda), mas cada
 % obstaculo precisa do seu proprio conjunto de 4*N binarios -- do

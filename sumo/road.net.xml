@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-08-06 11:09:14 by Eclipse SUMO netconvert Version 1.22.0
+<netconvertConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
+
+    <input>
+        <node-files value="sumo\nodes.xml"/>
+        <edge-files value="sumo\edges.xml"/>
+    </input>
+
+    <output>
+        <output-file value="sumo\road.net.xml"/>
+    </output>
+
+</netconvertConfiguration>
+-->
+
+<net version="1.20" junctionCornerDetail="5" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+
+    <location netOffset="0.00,0.00" convBoundary="0.00,0.00,3010.00,0.00" origBoundary="0.00,0.00,3010.00,0.00" projParameter="!"/>
+
+    <edge id="road" from="n0" to="n1" priority="-1">
+        <lane id="road_0" index="0" speed="30.00" length="3010.00" width="3.50" shape="0.00,-12.25 3010.00,-12.25"/>
+        <lane id="road_1" index="1" speed="30.00" length="3010.00" width="3.50" shape="0.00,-8.75 3010.00,-8.75"/>
+        <lane id="road_2" index="2" speed="30.00" length="3010.00" width="3.50" shape="0.00,-5.25 3010.00,-5.25"/>
+        <lane id="road_3" index="3" speed="30.00" length="3010.00" width="3.50" shape="0.00,-1.75 3010.00,-1.75"/>
+    </edge>
+
+    <junction id="n0" type="dead_end" x="0.00" y="0.00" incLanes="" intLanes="" shape="0.00,0.00 0.00,-14.00"/>
+    <junction id="n1" type="dead_end" x="3010.00" y="0.00" incLanes="road_0 road_1 road_2 road_3" intLanes="" shape="3010.00,-14.00 3010.00,0.00"/>
+
+</net>

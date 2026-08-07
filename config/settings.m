@@ -88,8 +88,8 @@ s.C_r                = 36000.0;
 
 % --- Planner / MPC timing ---
 s.DT_PLANNER     = 0.2;
-s.DT_MPC         = 0.04;
-s.N_planner      = 15;
+s.DT_MPC         = 0.025;
+s.N_planner      = 10;
 s.M_planner      = 5;
 s.mpc_horizon    = 40;
 s.mpc_control    = 5;
@@ -99,7 +99,7 @@ s.planner_steps  = round(s.DT_PLANNER / s.FIXED_DELTA_SECONDS);
 s.mpc_steps      = round(s.DT_MPC     / s.FIXED_DELTA_SECONDS);
 
 % --- MPC weights ---
-s.Q_diag = [1.0; 0.0; 1.0; 0.0; 0.0];
+s.Q_diag = [1.0; 0.0; 1.0; 0.0; 1.0];
 s.R_diag = [20.0; 20.0];
 
 % --- Control limits ---

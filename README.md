@@ -1,149 +1,139 @@
-# AV MPC Control — MATLAB Core
+# MATLAB AV MPC
 
-MATLAB-driven co-simulation pipeline for autonomous vehicle control with CARLA. This folder is a copy of `python_port/` with the **core simulation code ported to MATLAB**. MATLAB is the main driver; Python is called only for CARLA I/O.
+A model predictive control stack for autonomous vehicles, written in MATLAB and validated in the CARLA simulator. MATLAB runs the whole control pipeline; Python is only used to talk to CARLA and to manage the traffic around the ego vehicle.
 
-## Architecture
+## What this is
 
-```text
-python_port_matlab_core/
-├── main.m                          # MATLAB entry point (replaces main.py)
-├── config/
-│   └── settings.m                  # Configuration (replaces settings.py)
-├── src/
-│   ├── control/
-│   │   ├── planner_setup.m         # PathPlanningMPC setup (native MATLAB)
-│   │   └── tracking_setup.m        # TrajectoryTrackingMPC setup (native MATLAB)
-│   ├── dynamics/
-│   │   └── bicycle_model.m         # Wrapper for lin_dynamic_bicycle_frenet.m
-│   ├── estimation/
-│   │   └── RLS.m                   # Recursive Least Squares estimator class
-│   ├── planning/
-│   │   ├── reference_path.m        # referencePathFrenet + waypoint building
-│   │   └── velocity_profile.m      # Curvature-based velocity profile
-│   └── simulation/
-│       ├── carla_client.m          # CARLA world setup via py.carla.*
-│       ├── scenario.m              # Ego vehicle spawn + physics config
-│       ├── runner.m                # Main simulation loop (planner + MPC + control)
-│       └── logging_utils.m         # Log initialization and file saving
-├── data/                           # Output logs directory
-└── README.md
+The project is a two-layer MPC controller for a passenger car driving on a highway-like route (Town04 in CARLA):
+
+- **Path planner** — a mixed-integer QP that runs at 5 Hz. It looks ahead, detects the vehicles around the ego, and plans a lane-keeping / lane-change path that avoids obstacles. The planner works in Frenet coordinates along a reference path.
+- **Trajectory tracker** — a linear MPC that runs at 40 Hz. It follows the path produced by the planner, using a dynamic bicycle model linearized around the operating point. The output is an acceleration and a steering command that get mapped to CARLA throttle/brake/steer.
+
+Both controllers live in the repo root (`PathPlanningMPC.m`, `TrajectoryTrackingMPC.m`) and share the vehicle models under `vehicle_models/`.
+
+## A few design notes
+
+- **Frenet coordinates everywhere.** The ego state and the obstacles are projected onto a reference path using MATLAB's Navigation Toolbox (`referencePathFrenet`, `global2frenet`). The planner and tracker both work in this frame, which keeps the problem well-conditioned along curved roads.
+- **Obstacle responsibility policy.** The ego only treats other vehicles as obstacles if they are ahead and in a nearby lane (ego lane plus one lane on each side). Vehicles behind in the same lane are assumed to be responsible for avoiding the ego, so they're never fed to the planner. This avoids the planner trying to "dodge" cars that are already behind it.
+
+## Project layout
+
+```
+main.m                          # entry point: sets up CARLA, controllers, then runs the loop
+config/settings.m               # all tunable parameters in one place
+src/
+  control/                      # planner and tracker setup (discrete matrices, QP weights)
+  dynamics/                     # bicycle model wrapper
+  estimation/                   # RLS estimator class
+  planning/                     # reference path + velocity profile
+  simulation/                   # CARLA client, scenario, runner loop, logging
+controllers/                    # QP matrices and solvers for both MPCs
+vehicle_models/                 # dynamic bicycle model + linearization
+traffic_manager.py              # Python traffic controller (called from MATLAB)
+data/                           # output logs (gitignored)
 ```
 
-## Key Design: MATLAB as Main Driver
+## Dependencies
 
-| Component | Python Port | MATLAB Core |
-|---|---|---|
-| **Entry point** | `main.py` (Python) | `main.m` (MATLAB) |
-| **Frenet coordinates** | `matlab_frenet.py` → calls MATLAB engine | `referencePathFrenet` / `global2frenet` / `interpolate` (native MATLAB) |
-| **Path planner** | `matlab_wrappers.py` → calls MATLAB engine | `PathPlanningMPC` class (native MATLAB) |
-| **Trajectory tracker** | `matlab_wrappers.py` → calls MATLAB engine | `TrajectoryTrackingMPC` class (native MATLAB) |
-| **Dynamics** | `bicycle_model.py` (CasADi) | `lin_dynamic_bicycle_frenet.m` (numerical linearization) |
-| **RLS estimator** | `rls.py` (Python) | `RLS.m` (MATLAB class) |
-| **CARLA I/O** | Direct `carla` Python module | `py.carla.*` (Python engine from MATLAB) |
-| **Traffic** | `traffic.py` (Python) | `traffic_manager.py` via `py.importlib` |
+- **MATLAB** with the Navigation, Control System, and Optimization toolboxes (64-bit).
+- **CARLA 0.9.15** running at `localhost:2000`.
+- **conda** (Miniconda or Anaconda) to create the Python environment.
+- **Python 3.9** inside the conda env. This version satisfies both the CARLA 0.9.15 package and MATLAB's supported Python versions.
 
-### What was eliminated
+The Python side only needs two packages: `carla==0.9.15` and `numpy` (both in `requirements.txt`).
 
-The Python wrappers `matlab_frenet.py` and `matlab_wrappers.py` are **no longer needed** in the MATLAB core because:
-- `matlab_frenet.py` was a Python wrapper around MATLAB's Frenet API — in the MATLAB core, these functions are called directly
-- `matlab_wrappers.py` was a Python wrapper around MATLAB controller classes — in the MATLAB core, these classes are instantiated directly
+## Setup
 
-## Reused MATLAB Code (from repo root)
+### 1. Create the conda environment
 
-The MATLAB core reuses existing code from the repository root:
-- `PathPlanningMPC.m` — MIQP path planner class
-- `TrajectoryTrackingMPC.m` — Linear MPC tracker class
-- `controllers/path_planning/` — QP matrices and solver for the planner
-- `controllers/trajectory_tracking/` — QP matrices and solver for the tracker
-- `vehicle_models/dynamic_bicycle_frenet.m` — Dynamic bicycle model in Frenet frame
-- `vehicle_models/lin_dynamic_bicycle_frenet.m` — Numerical linearization
-- `traffic_manager.py` — Python traffic manager (called from MATLAB via `py.importlib`)
+Open a terminal (any OS) and run:
 
-## Simulation Loop
+```bash
+conda create -n matlab-av-mpc python=3.9
+conda activate matlab-av-mpc
+```
 
-The `runner.m` function implements the main loop, mirroring `python_port/src/simulation/runner.py`:
+### 2. Install the Python dependencies
 
-1. **Every `planner_steps` ticks** (dt = 0.2s):
-   - Read ego state from CARLA → convert to Frenet (MATLAB `global2frenet`)
-   - Detect obstacles from traffic → build obstacle struct array
-   - Solve MIQP path planner (`PathPlanningMPC.solve`)
-   - Resample planner output to MPC resolution (spline interpolation)
+With the environment active:
 
-2. **Every `mpc_steps` ticks** (dt = 0.04s):
-   - Read ego state from CARLA → convert to Frenet
-   - Build tracker reference (curvature, velocity, lateral error, heading error)
-   - Update RLS tire parameter estimator
-   - Solve tracking MPC (`TrajectoryTrackingMPC.solve`)
+```bash
+pip install -r requirements.txt
+```
 
-3. **Every tick** (dt = 0.01s):
-   - Convert MPC output to CARLA control (throttle, brake, steer)
-   - Apply control to ego vehicle via `vehicle.apply_control()`
+Check that everything is there:
 
-## Prerequisites
+```bash
+pip list
+```
 
-- **MATLAB** with:
-  - Navigation Toolbox (for `referencePathFrenet`, `global2frenet`, `interpolate`)
-  - Control System Toolbox (for `ss`, `c2d`)
-  - Optimization Toolbox (for `quadprog` used by MPC solvers)
-- **Python** with:
-  - CARLA PythonAPI (`carla` module) on the Python path
-  - `numpy` (used by `traffic_manager.py`)
-- **CARLA** 0.9.16+ running and accessible at `localhost:2000`
+You should see `carla` and `numpy` in the output.
 
-## How to Run
+### 3. Point MATLAB at the conda environment's Python
 
-1. Start CARLA server:
-   ```bash
-   # In CARLA root
-   ./CarlaUE4.sh -quality-level=Low -world-port=2000
-   ```
+MATLAB talks to Python through its interface (`py.carla.*`, `py.importlib`), and it uses whichever Python interpreter is configured via `pyenv`. This must point at the conda environment you just created — **not** the system Python.
 
-2. In MATLAB, navigate to the `python_port_matlab_core` folder and run:
-   ```matlab
-   main
-   ```
+Do this in MATLAB, in a fresh session, **before** running anything that uses `py.*`:
 
-## Configuration
+- **Windows:**
 
-All parameters are in `config/settings.m`. Key settings:
+  ```matlab
+  pyenv('Version', 'C:\Users\<you>\miniconda3\envs\matlab-av-mpc\python.exe')
+  ```
 
-| Parameter | Value | Description |
-|---|---|---|
-| `CARLA_HOST` | `localhost` | CARLA server host |
-| `CARLA_PORT` | `2000` | CARLA server port |
-| `CARLA_MAP` | `Town04` | CARLA map name |
-| `FIXED_DELTA_SECONDS` | `0.01` | CARLA simulation step (s) |
-| `VX_REF` | `90/3.6` | Target speed (m/s) |
-| `TOTAL_LENGTH` | `3010` | Route length (m) |
-| `DT_PLANNER` | `0.2` | Planner sample time (s) |
-| `DT_MPC` | `0.04` | MPC sample time (s) |
-| `N_planner` | `10` | Planner prediction horizon |
-| `mpc_horizon` | `30` | Tracker prediction horizon |
+- **Linux:**
 
-## Outputs
+  ```matlab
+  pyenv('Version', '/home/<you>/miniconda3/envs/matlab-av-mpc/bin/python')
+  ```
 
-| File | Content |
-|---|---|
-| `traj_ref.txt` | Reference trajectory [x, y, yaw] |
-| `traj_veh.txt` | Vehicle trajectory [x, y] |
-| `control_inputs_dynamic.txt` | Applied [accel, steer] commands |
-| `velocity_logs.txt` | [time, vx, vx_ref] |
-| `tracking_logs.txt` | [time, ye, epsi] |
-| `obstacle_log.txt` | Detected obstacles per frame |
-| `debug_state_log.txt` | Planner vs. ego state debug |
-| `Y_ref.txt` | Tracking reference matrix |
+Replace `<you>` with your username (and adjust `miniconda3` if you use Anaconda or installed conda elsewhere). To find the exact path, activate the env in a terminal and run `where python` (Windows) or `which python` (Linux).
 
-## Comparison with `python_port/`
+Verify the setup took:
 
-The `python_port/` folder (original, preserved) uses Python as the main driver:
-- `main.py` runs the simulation loop in Python
-- `matlab_frenet.py` calls MATLAB for Frenet conversions
-- `matlab_wrappers.py` calls MATLAB for controller solves
-- Python fallbacks exist (`CollisionMIQPMPC`, `LinearMPC`, CommonRoad CLCS)
+```matlab
+pyenv                                  % Version must show the conda env's python
+py.importlib.import_module('carla')
+py.importlib.import_module('numpy')
+```
 
-The `python_port_matlab_core/` folder (this copy) uses MATLAB as the main driver:
-- `main.m` runs the simulation loop in MATLAB
-- Frenet conversions are native MATLAB calls
-- Controller solves are native MATLAB class method calls
-- No Python fallbacks needed — everything runs in MATLAB
-- Python is called only for CARLA I/O (`py.carla.*`, `traffic_manager.py`)
+No errors means MATLAB is using the right interpreter. Note that `pyenv` can only be changed while no Python process is running, so set it at the start of a fresh MATLAB session and don't switch interpreters mid-session.
+
+### 4. Start the CARLA server
+
+- **Windows:**
+
+  ```bash
+  ./CarlaUE4.exe -quality-level=Low -world-port=2000
+  ```
+
+- **Linux:**
+
+  ```bash
+  ./CarlaUE4.sh -quality-level=Low -world-port=2000
+  ```
+
+### 5. Run the simulation
+
+In MATLAB, add the repo to the path and run:
+
+```matlab
+main
+```
+
+The simulation runs until the ego reaches the end of the route (or `MAX_SIM_STEPS` is hit). Logs are written to `data/` — reference vs. actual trajectory, control inputs, velocities, tracking errors, and detected obstacles.
+
+## Troubleshooting
+
+- **`pyenv` reports that the Python interface is not supported** — install the MATLAB Python Interface support package:
+  ```matlab
+  matlab.supportPackageInstaller('PythonInterface')
+  ```
+
+- **`py.importlib.import_module('carla')` fails even though `pip list` shows it** — you most likely installed the packages into a different environment than the one `pyenv` points at. Re-check that the conda env is active in the terminal where you ran `pip install`, and that the `pyenv` path matches that env.
+
+- **MATLAB says it can't load the Python interpreter** — make sure your MATLAB is 64-bit and the conda Python is 3.9 (the version CARLA 0.9.15 and MATLAB both support). Using a Python version outside the range supported by your MATLAB release causes this.
+
+## Tuning
+
+Everything is in `config/settings.m`: sample times, horizons, MPC weights, control limits, obstacle detection ranges, and the RLS parameters. The planner and tracker sample times are derived from `FIXED_DELTA_SECONDS`, so changing the CARLA step automatically scales the tick counts.

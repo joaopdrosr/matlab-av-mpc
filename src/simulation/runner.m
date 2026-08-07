@@ -155,7 +155,7 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
                         obs_entry.s = planner.obs(oi).P_x(1) + s_spawn;
                         obs_entry.ye = planner.obs(oi).P_y(1);
                         obs_entry.dist = planner.obs(oi).P_x(1) - (ego.s - s_spawn);
-                        obs_cells{end+1} = obs_entry; %#ok<AGROW>
+                        obs_cells{end+1} = obs_entry;
                     end
                 end
                 obs_log_entry.time = sim_time;

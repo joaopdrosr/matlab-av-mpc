@@ -1,0 +1,22 @@
+# Simulation output logs (regenerated on every run)
+data/*.txt
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Python tooling
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# MATLAB autosave / backup files
+*.asv
+*.m~
+*.mlappinstall
+
+# OS files
+.DS_Store
+Thumbs.db
