@@ -106,6 +106,16 @@ s.R_diag = [20.0; 20.0];
 s.lbu = [-5.0; -deg2rad(5)];
 s.ubu = [ 5.0;  deg2rad(5)];
 
+% --- Controller implementations ---
+% 'cplex'  -> existing PathPlanningMPC / TrajectoryTrackingMPC
+% 'yalmip' -> YALMIP_MPC / YALMIP_Tracker
+s.PLANNER_TYPE = 'cplex';
+s.TRACKER_TYPE = 'cplex';
+
+% --- YALMIP solver selection ---
+s.PLANNER_SOLVER = 'cplex';     % default for planner (MIQP)
+s.TRACKER_SOLVER = 'quadprog';  % default for tracker (QP)
+
 % --- Paths ---
 s.DATA_DIR = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'data');
 
