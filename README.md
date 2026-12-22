@@ -1,6 +1,6 @@
 # MATLAB AV MPC
 
-A model predictive control stack for autonomous vehicles, written in MATLAB and validated in the CARLA simulator. MATLAB runs the whole control pipeline; Python is only used to talk to CARLA and to manage the traffic around the ego vehicle.
+A model predictive control stack for autonomous vehicles, written in MATLAB and validated in the CARLA simulator. MATLAB runs the whole control pipeline; Python is only used to talk to CARLA, to manage the traffic around the ego vehicle and to predict where that traffic goes.
 
 ## What this is
 
@@ -16,6 +16,8 @@ Both controllers live in the repo root (`PathPlanningMPC.m`, `TrajectoryTracking
 - **Frenet coordinates everywhere.** The ego state and the obstacles are projected onto a reference path using MATLAB's Navigation Toolbox (`referencePathFrenet`, `global2frenet`). The planner and tracker both work in this frame, which keeps the problem well-conditioned along curved roads.
 - **Obstacle responsibility policy.** The ego only treats other vehicles as obstacles if they are ahead and in a nearby lane (ego lane plus one lane on each side). Vehicles behind in the same lane are assumed to be responsible for avoiding the ego, so they're never fed to the planner. This avoids the planner trying to "dodge" cars that are already behind it.
 
+- **Predicted obstacles.** Trajectron++ samples 10,000 futures for each nearby car and sorts them into 1 to 3 groups. The planner avoids the mean path of every group, however unlikely, as if each one were a separate car. It does not use the spread around those paths yet. Set `USE_PREDICTOR = false` in `config/settings.m` to go back to constant acceleration.
+
 ## Project layout
 
 ```
@@ -30,6 +32,8 @@ src/
 controllers/                    # QP matrices and solvers for both MPCs
 vehicle_models/                 # dynamic bicycle model + linearization
 traffic_manager.py              # Python traffic controller (called from MATLAB)
+trajectory_predictor.py         # predicts the cars and groups their futures (called from MATLAB)
+trajectron_client.py            # client for the Trajectron++ server (copied from trajectron-api)
 data/                           # output logs (gitignored)
 ```
 
@@ -40,7 +44,9 @@ data/                           # output logs (gitignored)
 - **conda** (Miniconda or Anaconda) to create the Python environment.
 - **Python 3.9** inside the conda env. This version satisfies both the CARLA 0.9.15 package and MATLAB's supported Python versions.
 
-The Python side only needs two packages: `carla==0.9.15` and `numpy` (both in `requirements.txt`).
+- The **trajectron-api** project, which runs the prediction model in its own process.
+
+The Python side needs `carla==0.9.15`, `numpy` and `scikit-learn` (all in `requirements.txt`).
 
 ## Setup
 
@@ -67,7 +73,7 @@ Check that everything is there:
 pip list
 ```
 
-You should see `carla` and `numpy` in the output.
+You should see `carla`, `numpy` and `scikit-learn` in the output.
 
 ### 3. Point MATLAB at the conda environment's Python
 
@@ -113,7 +119,17 @@ No errors means MATLAB is using the right interpreter. Note that `pyenv` can onl
   ./CarlaUE4.sh -quality-level=Low -world-port=2000
   ```
 
-### 5. Run the simulation
+### 5. Start the prediction server
+
+In the `trajectron-api` folder, in its own terminal:
+
+```bash
+uv run trajectron-server
+```
+
+Skip this if `USE_PREDICTOR = false`.
+
+### 6. Run the simulation
 
 In MATLAB, add the repo to the path and run:
 
@@ -133,6 +149,8 @@ The simulation runs until the ego reaches the end of the route (or `MAX_SIM_STEP
 - **`py.importlib.import_module('carla')` fails even though `pip list` shows it** — you most likely installed the packages into a different environment than the one `pyenv` points at. Re-check that the conda env is active in the terminal where you ran `pip install`, and that the `pyenv` path matches that env.
 
 - **MATLAB says it can't load the Python interpreter** — make sure your MATLAB is 64-bit and the conda Python is 3.9 (the version CARLA 0.9.15 and MATLAB both support). Using a Python version outside the range supported by your MATLAB release causes this.
+
+- **`ConnectionRefusedError` at startup** — the prediction server is not running (step 5).
 
 ## Tuning
 

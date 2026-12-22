@@ -73,6 +73,14 @@ traffic = tm_mod.TrafficManagerController(client, world, s.TM_PORT);
 traffic.create_dense_traffic(py.list(lane_wps), true);
 cleanup_traffic = onCleanup(@() cleanup_traffic_fn(traffic));
 
+% Trajectory predictor (needs the Trajectron++ server)
+predictor = [];
+if s.USE_PREDICTOR
+    predictor_mod = py.importlib.import_module('trajectory_predictor');
+    predictor = predictor_mod.TrajectoryPredictor(world, vehicle, ...
+        s.PREDICTOR_PORT, s.PREDICTOR_MODEL, s.MAX_GROUPS);
+end
+
 % Set initial velocity to target speed (global frame, matches python_port)
 vehicle.set_target_velocity(py.carla.Vector3D(pyargs( ...
     'x', s.VX_REF, 'y', 0.0, 'z', 0.0)));
@@ -90,7 +98,7 @@ fprintf('Spawn arc-length offset: %.3f m\n', s_spawn);
 %  7. SIMULATION LOOP
 %% =========================================================
 runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
-    theta_vec, vx_vec, lane_wps, traffic, planner, Ad_planner, Bd_planner, ...
+    theta_vec, vx_vec, lane_wps, traffic, predictor, planner, Ad_planner, Bd_planner, ...
     tracker, Ad, Bd, xo, uo, rls, s_spawn, traj_arr);
 
 %% =========================================================

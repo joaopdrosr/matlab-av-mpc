@@ -51,6 +51,21 @@ s.OBSTACLE_BASE_LENGTH       = 5.0;
 s.OBSTACLE_WIDTH             = 2.5;     % matches python_port settings.py
 s.OBSTACLE_LENGTH_SPEED_SCALE= 1.0;
 
+% --- Trajectory prediction (Trajectron++) ---
+% true  -> each predicted group of futures is one obstacle; needs the
+%          Trajectron++ server running (see README)
+% false -> each car keeps its lane offset and its current acceleration
+s.USE_PREDICTOR   = true;
+s.PREDICTOR_PORT  = int32(4747);
+s.PREDICTOR_MODEL = 'nusc_mm_k0_tpp-12_Sep_2022_00_40_16';
+s.MAX_GROUPS      = 3;                  % groups per car, at most
+
+% Obstacle slots in the planner (one per car, or one per group)
+s.OBSTACLE_SLOTS = s.MAX_OBSTACLES;
+if s.USE_PREDICTOR
+    s.OBSTACLE_SLOTS = s.MAX_OBSTACLES * s.MAX_GROUPS;
+end
+
 % --- Initialization / warmup ---
 s.PLANNER_WARMUP_STEPS = 5;
 s.MPC_WARMUP_STEPS     = 10;
