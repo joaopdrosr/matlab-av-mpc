@@ -52,19 +52,14 @@ s.OBSTACLE_WIDTH             = 2.5;     % matches python_port settings.py
 s.OBSTACLE_LENGTH_SPEED_SCALE= 1.0;
 
 % --- Trajectory prediction (Trajectron++) ---
-% true  -> each predicted group of futures is one obstacle; needs the
-%          Trajectron++ server running (see README)
+% true  -> each car is one box that grows to cover its predicted futures;
+%          needs the Trajectron++ server running (see README)
 % false -> each car keeps its lane offset and its current acceleration
-s.USE_PREDICTOR   = true;
-s.PREDICTOR_PORT  = int32(4747);
-s.PREDICTOR_MODEL = 'nusc_mm_k0_tpp-12_Sep_2022_00_40_16';
-s.MAX_GROUPS      = 3;                  % groups per car, at most
-
-% Obstacle slots in the planner (one per car, or one per group)
-s.OBSTACLE_SLOTS = s.MAX_OBSTACLES;
-if s.USE_PREDICTOR
-    s.OBSTACLE_SLOTS = s.MAX_OBSTACLES * s.MAX_GROUPS;
-end
+s.USE_PREDICTOR      = true;
+s.PREDICTOR_PORT     = int32(4747);
+s.PREDICTOR_MODEL    = 'lyft_mm_base_tpp-11_Sep_2022_18_56_49';
+s.PREDICTOR_SAMPLES  = 1000;            % sampled futures per car
+s.PREDICTOR_COVERAGE = 1.0;             % share of them inside the box (1 = all)
 
 % --- Initialization / warmup ---
 s.PLANNER_WARMUP_STEPS = 5;

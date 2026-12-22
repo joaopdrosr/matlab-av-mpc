@@ -16,7 +16,7 @@ Both controllers live in the repo root (`PathPlanningMPC.m`, `TrajectoryTracking
 - **Frenet coordinates everywhere.** The ego state and the obstacles are projected onto a reference path using MATLAB's Navigation Toolbox (`referencePathFrenet`, `global2frenet`). The planner and tracker both work in this frame, which keeps the problem well-conditioned along curved roads.
 - **Obstacle responsibility policy.** The ego only treats other vehicles as obstacles if they are ahead and in a nearby lane (ego lane plus one lane on each side). Vehicles behind in the same lane are assumed to be responsible for avoiding the ego, so they're never fed to the planner. This avoids the planner trying to "dodge" cars that are already behind it.
 
-- **Predicted obstacles.** Trajectron++ samples 10,000 futures for each nearby car and sorts them into 1 to 3 groups. The planner avoids the mean path of every group, however unlikely, as if each one were a separate car. It does not use the spread around those paths yet. Set `USE_PREDICTOR = false` in `config/settings.m` to go back to constant acceleration.
+- **Predicted obstacles.** Trajectron++ samples 1,000 futures for each nearby car. The planner sees one box per car, and the box grows over the 2 s horizon to cover all of them. `PREDICTOR_COVERAGE` in `config/settings.m` leaves out the most extreme futures if you set it below 1. Set `USE_PREDICTOR = false` to go back to constant acceleration. The `yalmip` planner does not use the growing box: it only looks at the nearest car's current position.
 
 ## Project layout
 
@@ -32,7 +32,7 @@ src/
 controllers/                    # QP matrices and solvers for both MPCs
 vehicle_models/                 # dynamic bicycle model + linearization
 traffic_manager.py              # Python traffic controller (called from MATLAB)
-trajectory_predictor.py         # predicts the cars and groups their futures (called from MATLAB)
+trajectory_predictor.py         # boxes around the cars' predicted futures (called from MATLAB)
 trajectron_client.py            # client for the Trajectron++ server (copied from trajectron-api)
 data/                           # output logs (gitignored)
 ```
@@ -46,7 +46,7 @@ data/                           # output logs (gitignored)
 
 - The **trajectron-api** project, which runs the prediction model in its own process.
 
-The Python side needs `carla==0.9.15`, `numpy` and `scikit-learn` (all in `requirements.txt`).
+The Python side only needs two packages: `carla==0.9.15` and `numpy` (both in `requirements.txt`).
 
 ## Setup
 
@@ -73,7 +73,7 @@ Check that everything is there:
 pip list
 ```
 
-You should see `carla`, `numpy` and `scikit-learn` in the output.
+You should see `carla` and `numpy` in the output.
 
 ### 3. Point MATLAB at the conda environment's Python
 

@@ -95,7 +95,7 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
                 %   2. Vehicles BEHIND in the same lane are responsible to
                 %      avoid the ego, so they are never added as obstacles.
                 planner.obs = get_obstacles(traffic, predictor, ego, refPath, s.N_planner, ...
-                    s.DT_PLANNER, s.MAX_OBSTACLES, s.OBSTACLE_SLOTS, s.OBSTACLE_MIN_DIST, ...
+                    s.DT_PLANNER, s.MAX_OBSTACLES, s.OBSTACLE_MIN_DIST, ...
                     s.OBSTACLE_LOOKAHEAD, s.OBSTACLE_NEAR_LANE_RANGE, ...
                     s.OBSTACLE_BASE_LENGTH, s.OBSTACLE_WIDTH, ...
                     s.OBSTACLE_LENGTH_SPEED_SCALE, s_spawn, ego.vx);
@@ -106,13 +106,13 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
                 fprintf('EGO (Planner)  : s = %.2f, vx = %.2f\n', planner_state(1), planner_state(2));
 
                 has_obs = false;
-                for dbg_i = 1:s.OBSTACLE_SLOTS
+                for dbg_i = 1:s.MAX_OBSTACLES
                     if planner.obs(dbg_i).P_x(1) > -5
                         has_obs = true;
                         obs_dist = planner.obs(dbg_i).P_x(1) - (ego.s - s_spawn);
-                        fprintf('OBS %d          : P_x = %.2f, P_y = %.2f, V_x = %.2f (Dist to Ego: %.2f m, prob %.0f%%)\n', ...
+                        fprintf('OBS %d          : P_x = %.2f, P_y = %.2f, V_x = %.2f (Dist to Ego: %.2f m)\n', ...
                             dbg_i, planner.obs(dbg_i).P_x(1), planner.obs(dbg_i).P_y(1), ...
-                            planner.obs(dbg_i).V_x, obs_dist, 100 * planner.obs(dbg_i).prob);
+                            planner.obs(dbg_i).V_x, obs_dist);
                     end
                 end
                 if ~has_obs
@@ -359,7 +359,7 @@ end
 
 % -----------------------------------------------------------------
 function obs_struct = get_obstacles(traffic, predictor, ego, refPath, N, dt, ...
-    max_obs, slots, min_dist, lookahead, near_lane_range, obs_L, obs_W, ...
+    max_obs, min_dist, lookahead, near_lane_range, obs_L, obs_W, ...
     obs_len_scale, s_spawn, ego_vx)
 % Build obstacle struct array for the planner.
 %
@@ -376,12 +376,11 @@ function obs_struct = get_obstacles(traffic, predictor, ego, refPath, N, dt, ...
 %   be in a near lane (d_lat < near_lane_range). Vehicles behind the ego
 %   are excluded by the d_fwd >= min_dist test.
 %
-%   With a predictor, each predicted group of futures is one obstacle.
-%   Without one, each car is one obstacle that keeps its lane offset and
-%   its current acceleration.
+%   With a predictor, each car is one box that grows to cover its predicted
+%   futures. Without one, each car keeps its lane offset and acceleration.
 
     obs_struct = repmat(struct('L', 0, 'W', 0, 'V_x', 0, ...
-        'P_x', -10*ones(N, 1), 'P_y', zeros(N, 1), 'prob', 0), slots, 1);
+        'P_x', -10*ones(N, 1), 'P_y', zeros(N, 1)), max_obs, 1);
 
     if ~isempty(predictor)
         predictor.update();   % every step, so the model has each car's history
@@ -434,52 +433,40 @@ function obs_struct = get_obstacles(traffic, predictor, ego, refPath, N, dt, ...
     [~, ord] = sort(nearby(:, 3));
     nearby = nearby(ord(1:min(end, max_obs)), :);
 
-    if ~isempty(predictor)
-        car_ids = py.list(num2cell(int64(nearby(:, 7)')));
-        cars = cell(predictor.predict(car_ids, dt, int32(N)));
-    end
-
-    slot = 0;
     for idx = 1:size(nearby, 1)
         s0  = nearby(idx, 1) - s_spawn;
         ye0 = nearby(idx, 2);
         spd = nearby(idx, 4);
         ax_v = nearby(idx, 5);
 
-        if isempty(predictor)
-            t = (0:N-1)' * dt;
-            paths = {[s0 + spd * t + 0.5 * ax_v * t.^2, ye0 * ones(N, 1)]};
-            probs = 1;
-        else
-            [paths, probs] = group_paths(cars{idx}, refPath, nearby(idx, 6), s_spawn);
+        traj_s = zeros(N, 1);
+        for j = 1:N
+            t_j = (j-1) * dt;
+            traj_s(j) = s0 + spd * t_j + 0.5 * ax_v * t_j^2;
         end
 
         % Length scaling uses EGO speed, matching python_port runner.py:
         %   L = base_length + scale * vx_body * DT_PLANNER
-        for g = 1:numel(paths)
-            slot = slot + 1;
-            obs_struct(slot).L    = obs_L + obs_len_scale * ego_vx * dt;
-            obs_struct(slot).W    = obs_W;
-            obs_struct(slot).V_x  = spd;
-            obs_struct(slot).P_x  = paths{g}(:, 1);
-            obs_struct(slot).P_y  = paths{g}(:, 2);
-            obs_struct(slot).prob = probs(g);
-        end
+        obs_struct(idx).L   = obs_L + obs_len_scale * ego_vx * dt;
+        obs_struct(idx).W   = obs_W;
+        obs_struct(idx).V_x = spd;
+        obs_struct(idx).P_x = traj_s;
+        obs_struct(idx).P_y = ye0 * ones(N, 1);
     end
-end
 
-% -----------------------------------------------------------------
-function [paths, probs] = group_paths(car, refPath, psi, s_spawn)
-% Mean path of each predicted group of one car, as [s, ye] in the planner frame.
-    groups = cell(car);
-    paths = cell(1, numel(groups));
-    probs = zeros(1, numel(groups));
-    for g = 1:numel(groups)
-        xy = double(groups{g}{'path'});
-        n = size(xy, 1);
-        frenet = global2frenet(refPath, [xy, psi * ones(n, 1), zeros(n, 3)]);
-        paths{g} = [frenet(:, 1) - s_spawn, frenet(:, 4)];
-        probs(g) = double(groups{g}{'prob'});
+    if isempty(predictor); return; end
+
+    % Move each box onto the predicted futures and make it bigger
+    car_ids = py.list(num2cell(int64(nearby(:, 7)')));
+    boxes = cell(predictor.predict(car_ids));
+    for idx = 1:size(nearby, 1)
+        box = double(boxes{idx});   % rows: x, y, half_length, half_width
+        psi_v = nearby(idx, 6);
+        frenet = global2frenet(refPath, [box(:, 1:2), psi_v * ones(N, 1), zeros(N, 3)]);
+        obs_struct(idx).P_x = frenet(:, 1) - s_spawn;
+        obs_struct(idx).P_y = frenet(:, 4);
+        obs_struct(idx).L   = obs_struct(idx).L + box(:, 3);
+        obs_struct(idx).W   = obs_struct(idx).W + box(:, 4);
     end
 end
 

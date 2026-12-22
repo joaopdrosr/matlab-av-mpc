@@ -66,8 +66,8 @@ classdef YALMIP_MPC < LinearMPC
             obs = self.obs(1);
             r_o_x = obs.P_x(1);
             r_o_y = obs.P_y(1);
-            L_o = obs.L;
-            W_o = obs.W;
+            L_o = obs.L(1);
+            W_o = obs.W(1);
 
             inputs = {DXk, yk, xr, self.Ad, self.Bd, self.Cd, ...
                       r_o_x, r_o_y, L_o, W_o};

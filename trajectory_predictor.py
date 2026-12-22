@@ -2,26 +2,28 @@
 Trajectory Predictor Module for CARLA Simulation
 Predicts where the cars around the ego may go, using the Trajectron++ server
 
-Each car gets 1 to MAX_GROUPS groups of similar futures. The planner treats
-every group as one obstacle.
+Each car gets one box per planner step, just big enough for its sampled futures.
 """
 
 import numpy as np
-from sklearn.mixture import GaussianMixture
-from threadpoolctl import threadpool_limits
 
 from trajectron_client import TrajectronClient, carla_map, carla_snapshot, to_carla
 
 SENSING_RANGE = 150.0  # m, must be larger than OBSTACLE_LOOKAHEAD in settings.m
-NUM_SAMPLES = 10000    # fewer samples make the number of groups jump around
 
 
 class TrajectoryPredictor:
-    def __init__(self, world, ego, port, model, max_groups):
+    def __init__(self, world, ego, port, model, num_samples, coverage, dt, steps):
+        """
+        coverage: share of the samples inside the box, along the path and across it.
+        1.0 keeps every sample.
+        """
         self.world = world
         self.ego = ego
-        self.max_groups = int(max_groups)
-        self.client = TrajectronClient("localhost", int(port), model=model)
+        self.num_samples = int(num_samples)
+        self.coverage = coverage
+        self.times = dt * np.arange(int(steps))   # 0, dt, 2*dt, ...
+        self.client = TrajectronClient("localhost", int(port), model=model, horizon_sec=dt * int(steps))
         self.client.set_map(**carla_map(world.get_map()))
 
     def update(self):
@@ -29,45 +31,54 @@ class TrajectoryPredictor:
         ids, xy, headings, types = carla_snapshot(self.world)
         distance = np.linalg.norm(np.array(xy) - xy[ids.index(self.ego.id)], axis=1)
         near = np.flatnonzero(distance < SENSING_RANGE)
-        self.now = {ids[i]: xy[i] for i in near}
+        self.now = {ids[i]: (xy[i], headings[i]) for i in near}
         self.client.update([ids[i] for i in near], [xy[i] for i in near],
                            [headings[i] for i in near], [types[i] for i in near],
                            t=self.world.get_snapshot().timestamp.elapsed_seconds)
 
-    def predict(self, car_ids, dt, steps):
+    def predict(self, car_ids):
         """
-        For each car, a list of groups, the most likely first. A group has:
-            prob  share of the sampled trajectories
-            path  mean path [steps, 2] in CARLA x, y, at t = 0, dt, 2*dt, ...
+        For each car, a matrix with one row per planner step:
+            x, y         centre of the box, in CARLA coordinates
+            half_length  how far the futures spread along the path, in m
+            half_width   how far they spread across it, in m
         """
-        prediction = self.client.predict(num_samples=NUM_SAMPLES)
-        times = dt * np.arange(int(steps))
-        return [self._groups(prediction[car], self.now[car], times) for car in car_ids]
+        prediction = self.client.predict(num_samples=self.num_samples)
+        return [self._boxes(prediction[car], *self.now[car]) for car in car_ids]
 
-    def _groups(self, car, now, times):
-        group = find_groups(car.samples[:, -1], self.max_groups)
-        groups = []
-        for g in np.unique(group):
-            mean = np.vstack([now, car.samples[group == g].mean(axis=0)])
-            t = np.append(0.0, car.t)
-            path = np.column_stack([np.interp(times, t, mean[:, 0]), np.interp(times, t, mean[:, 1])])
-            groups.append({"prob": float(np.mean(group == g)), "path": to_carla(path)})
-        return sorted(groups, key=lambda g: -g["prob"])
+    def _boxes(self, car, now, heading):
+        paths = add_start(car.samples, now)
+        t = np.append(0.0, car.t)
+        tail = (1 - self.coverage) / 2
+        previous = np.array(now)
+        boxes = []
+        for time in self.times:
+            points = positions_at(time, t, paths)
+            mean = points.mean(axis=0)
+
+            # Direction of the path. A car that barely moves keeps its heading.
+            step = mean - previous
+            if np.linalg.norm(step) > 0.5:
+                heading = np.arctan2(step[1], step[0])
+            previous = mean
+            along = np.array([np.cos(heading), np.sin(heading)])
+            across = np.array([-along[1], along[0]])
+
+            s_min, s_max = np.quantile((points - mean) @ along, [tail, 1 - tail])
+            d_min, d_max = np.quantile((points - mean) @ across, [tail, 1 - tail])
+            centre = mean + along * (s_min + s_max) / 2 + across * (d_min + d_max) / 2
+            boxes.append([*to_carla(centre), (s_max - s_min) / 2, (d_max - d_min) / 2])
+        return np.array(boxes)
 
 
-def find_groups(ends, max_groups):
-    """
-    Group number of each trajectory, from where it ends. Fits a Gaussian mixture
-    with 1, 2, ... groups and keeps the one with the lowest score: BIC plus a
-    penalty for groups that overlap (known as ICL).
-    """
-    best_score = np.inf
-    with threadpool_limits(1):  # small problem: one thread is faster
-        for k in range(1, max_groups + 1):
-            gmm = GaussianMixture(k, random_state=0).fit(ends)
-            p = gmm.predict_proba(ends)
-            overlap = -np.sum(p * np.log(p + 1e-12))
-            score = gmm.bic(ends) + 2 * overlap
-            if score < best_score:
-                best_score, group = score, p.argmax(axis=1)
-    return group
+def add_start(samples, now):
+    """Puts the current position in front of every sampled path."""
+    start = np.tile(now, (len(samples), 1, 1))
+    return np.concatenate([start, samples], axis=1)
+
+
+def positions_at(time, t, paths):
+    """Position on every path at one time, between the model's own time steps."""
+    i = max(np.searchsorted(t, time), 1)
+    f = (time - t[i - 1]) / (t[i] - t[i - 1])
+    return (1 - f) * paths[:, i - 1] + f * paths[:, i]

@@ -83,8 +83,8 @@ for k = 1:n_obs
     obs = obstacles(k);
     P_x = obs.P_x;
     P_y = obs.P_y;
-    L = obs.L;
-    W = obs.W;
+    L = obs.L .* ones(N,1);      % one value, or one per step
+    W = obs.W .* ones(N,1);
 
     v_rel = v_x_e - obs.V_x; % relative velocity between ego and obstacle
 
@@ -95,10 +95,10 @@ for k = 1:n_obs
     base = 4*N*(k-1);
 
     % Right side of the obstacle avoidance constraints
-    b_ineq_2(base+1:base+4*N, :)  = [F_x - P_x - repmat(l_safe_2,N,1)
-                              - F_x + P_x - repmat(l_safe_2,N,1)
-                              F_y - P_y - repmat(W,N,1)
-                              - F_y + P_y - repmat(W,N,1)];
+    b_ineq_2(base+1:base+4*N, :)  = [F_x - P_x - l_safe_2
+                              - F_x + P_x - l_safe_2
+                              F_y - P_y - W
+                              - F_y + P_y - W];
     % disp(b_ineq{:});
 
 end

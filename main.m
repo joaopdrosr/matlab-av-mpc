@@ -78,7 +78,8 @@ predictor = [];
 if s.USE_PREDICTOR
     predictor_mod = py.importlib.import_module('trajectory_predictor');
     predictor = predictor_mod.TrajectoryPredictor(world, vehicle, ...
-        s.PREDICTOR_PORT, s.PREDICTOR_MODEL, s.MAX_GROUPS);
+        s.PREDICTOR_PORT, s.PREDICTOR_MODEL, s.PREDICTOR_SAMPLES, ...
+        s.PREDICTOR_COVERAGE, s.DT_PLANNER, int32(s.N_planner));
 end
 
 % Set initial velocity to target speed (global frame, matches python_port)

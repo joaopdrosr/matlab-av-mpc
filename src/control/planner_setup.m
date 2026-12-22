@@ -43,7 +43,7 @@ function [Ad_planner, Bd_planner, planner] = planner_setup(s)
     %   All slots disabled (far away, zero size) initially.
     obs_init = repmat(struct('L', 0, 'W', 0, 'V_x', 0, ...
         'P_x', -10 * ones(s.N_planner, 1), ...
-        'P_y', zeros(s.N_planner, 1)), s.OBSTACLE_SLOTS, 1);
+        'P_y', zeros(s.N_planner, 1)), s.MAX_OBSTACLES, 1);
 
     % --- Create planner object ---
     switch s.PLANNER_TYPE
