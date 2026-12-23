@@ -16,7 +16,12 @@ Both controllers live in the repo root (`PathPlanningMPC.m`, `TrajectoryTracking
 - **Frenet coordinates everywhere.** The ego state and the obstacles are projected onto a reference path using MATLAB's Navigation Toolbox (`referencePathFrenet`, `global2frenet`). The planner and tracker both work in this frame, which keeps the problem well-conditioned along curved roads.
 - **Obstacle responsibility policy.** The ego only treats other vehicles as obstacles if they are ahead and in a nearby lane (ego lane plus one lane on each side). Vehicles behind in the same lane are assumed to be responsible for avoiding the ego, so they're never fed to the planner. This avoids the planner trying to "dodge" cars that are already behind it.
 
-- **Predicted obstacles.** Trajectron++ samples 1,000 futures for each nearby car. The planner sees one box per car, and the box grows over the 2 s horizon to cover all of them. `PREDICTOR_COVERAGE` in `config/settings.m` leaves out the most extreme futures if you set it below 1. Set `USE_PREDICTOR = false` to go back to constant acceleration. The `yalmip` planner does not use the growing box: it only looks at the nearest car's current position.
+- **Predicted obstacles.** Trajectron++ samples 1,000 futures for each nearby car. The planner sees one box per car, and the box grows over the 2 s horizon. `PREDICTOR_BOUND` in `config/settings.m` sets how big it is:
+  - `'samples'`: covers all the futures. `PREDICTOR_COVERAGE` leaves out the most extreme ones if you set it below 1.
+  - `'gaussian'`: a chance constraint. Each side is at `mean ± z*std` of the futures, with `z = norminv(1 - PREDICTOR_RISK)`.
+  - `'cvar'`: an empirical CVaR constraint. Each side is at the mean of the worst `PREDICTOR_RISK` share of the futures.
+
+  The risk level holds for each side, each car and each step. It is not shared between them. Set `USE_PREDICTOR = false` to go back to constant acceleration. The `yalmip` planner does not use the growing box: it only looks at the nearest car's current position.
 
 ## Project layout
 

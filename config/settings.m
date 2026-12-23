@@ -59,7 +59,9 @@ s.USE_PREDICTOR      = true;
 s.PREDICTOR_PORT     = int32(4747);
 s.PREDICTOR_MODEL    = 'lyft_mm_base_tpp-11_Sep_2022_18_56_49';
 s.PREDICTOR_SAMPLES  = 1000;            % sampled futures per car
-s.PREDICTOR_COVERAGE = 1.0;             % share of them inside the box (1 = all)
+s.PREDICTOR_BOUND    = 'samples';       % 'samples', 'gaussian' or 'cvar'
+s.PREDICTOR_COVERAGE = 1.0;             % 'samples': share of them inside the box (1 = all)
+s.PREDICTOR_RISK     = 0.05;            % 'gaussian', 'cvar': risk per side, car and step
 
 % --- Initialization / warmup ---
 s.PLANNER_WARMUP_STEPS = 5;

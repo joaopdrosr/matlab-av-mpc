@@ -2,8 +2,13 @@
 Trajectory Predictor Module for CARLA Simulation
 Predicts where the cars around the ego may go, using the Trajectron++ server
 
-Each car gets one box per planner step, just big enough for its sampled futures.
+Each car gets one box per planner step. How big it is depends on `bound`:
+    "samples"   covers the sampled futures
+    "gaussian"  chance constraint, with the mean and variance of the samples
+    "cvar"      CVaR constraint, with the samples themselves
 """
+
+from statistics import NormalDist
 
 import numpy as np
 
@@ -13,15 +18,19 @@ SENSING_RANGE = 150.0  # m, must be larger than OBSTACLE_LOOKAHEAD in settings.m
 
 
 class TrajectoryPredictor:
-    def __init__(self, world, ego, port, model, num_samples, coverage, dt, steps):
+    def __init__(self, world, ego, port, model, num_samples, bound, coverage, risk, dt, steps):
         """
-        coverage: share of the samples inside the box, along the path and across it.
-        1.0 keeps every sample.
+        coverage: for "samples", the share of them inside the box, along the path
+                  and across it. 1.0 keeps every sample.
+        risk:     for "gaussian" and "cvar", the risk level of each side of the box,
+                  for each car and each step (0.05 = 5%).
         """
         self.world = world
         self.ego = ego
         self.num_samples = int(num_samples)
+        self.bound = str(bound)
         self.coverage = coverage
+        self.risk = risk
         self.times = dt * np.arange(int(steps))   # 0, dt, 2*dt, ...
         self.client = TrajectronClient("localhost", int(port), model=model, horizon_sec=dt * int(steps))
         self.client.set_map(**carla_map(world.get_map()))
@@ -49,7 +58,6 @@ class TrajectoryPredictor:
     def _boxes(self, car, now, heading):
         paths = add_start(car.samples, now)
         t = np.append(0.0, car.t)
-        tail = (1 - self.coverage) / 2
         previous = np.array(now)
         boxes = []
         for time in self.times:
@@ -64,11 +72,25 @@ class TrajectoryPredictor:
             along = np.array([np.cos(heading), np.sin(heading)])
             across = np.array([-along[1], along[0]])
 
-            s_min, s_max = np.quantile((points - mean) @ along, [tail, 1 - tail])
-            d_min, d_max = np.quantile((points - mean) @ across, [tail, 1 - tail])
+            s_min, s_max = self._limits((points - mean) @ along)
+            d_min, d_max = self._limits((points - mean) @ across)
             centre = mean + along * (s_min + s_max) / 2 + across * (d_min + d_max) / 2
             boxes.append([*to_carla(centre), (s_max - s_min) / 2, (d_max - d_min) / 2])
         return np.array(boxes)
+
+    def _limits(self, offsets):
+        """Lower and upper side of the box in one direction. offsets: one per sample, mean 0."""
+        if self.bound == "samples":
+            tail = (1 - self.coverage) / 2
+            return np.quantile(offsets, [tail, 1 - tail])
+        if self.bound == "gaussian":
+            z = NormalDist().inv_cdf(1 - self.risk)
+            return -z * offsets.std(), z * offsets.std()
+        if self.bound == "cvar":
+            worst = max(1, int(self.risk * len(offsets)))
+            offsets = np.sort(offsets)
+            return offsets[:worst].mean(), offsets[-worst:].mean()
+        raise ValueError(f"unknown bound: {self.bound}")
 
 
 def add_start(samples, now):
