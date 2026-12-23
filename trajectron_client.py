@@ -306,10 +306,13 @@ def carla_snapshot(world):
     for pattern, kind in (("vehicle.*", VEHICLE), ("walker.pedestrian.*", PEDESTRIAN)):
         for a in world.get_actors().filter(pattern):
             tf = a.get_transform()
-            loc = tf.transform(a.bounding_box.location)  # box centre
+            yaw, box = math.radians(tf.rotation.yaw), a.bounding_box.location
+            # Box centre. Not tf.transform(box): that would change the car's own bounding box.
+            x = tf.location.x + box.x * math.cos(yaw) - box.y * math.sin(yaw)
+            y = tf.location.y + box.x * math.sin(yaw) + box.y * math.cos(yaw)
             ids.append(a.id)
-            xy.append((loc.x, -loc.y))
-            heading.append(-math.radians(tf.rotation.yaw))
+            xy.append((x, -y))
+            heading.append(-yaw)
             types.append(kind)
     return ids, xy, heading, types
 
