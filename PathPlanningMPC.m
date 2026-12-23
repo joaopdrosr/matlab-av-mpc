@@ -13,6 +13,7 @@ classdef PathPlanningMPC < handle
         Umin; Umax; Ndec; NvarU; G
         C_1; obs
         last_Uk    % last absolute control input (accumulates du steps)
+        last_DXk = []  % state change in the last step
     end
 
     methods
@@ -52,13 +53,12 @@ classdef PathPlanningMPC < handle
             % Current output
             yk = obj.Cd1 * Xk;
 
-            % DXk: state increment from last step
-            % Computed as Ad1*Xk_prev + Bd1*Uk_prev - Xk_prev.
-            % We approximate Xk_prev = Xk - (Ad1*Xk + Bd1*last_Uk - Xk)
-            % but the simplest correct approach: store Xk between calls.
-            % On the first call DXk = 0 (obj.last_Uk = 0, state at rest).
-            Xk_next_hat = obj.Ad1 * Xk + obj.Bd1 * obj.last_Uk;
-            DXk = Xk_next_hat - Xk;
+            % DXk: how much the state changed in the last step.
+            % On the first call, assume it was already moving at the current speed.
+            if isempty(obj.last_DXk)
+                obj.last_DXk = obj.Ad1 * Xk + obj.Bd1 * obj.last_Uk - Xk;
+            end
+            DXk = obj.last_DXk;
 
             % Pack inputs as the solver expects: [yref; DXk; yk; Uk_prev]
             yref = double(yref);
@@ -84,6 +84,7 @@ classdef PathPlanningMPC < handle
             % Accumulate control increment -> absolute input
             obj.last_Uk = obj.last_Uk + sol.duk;
             Uk     = obj.last_Uk;
+            obj.last_DXk = obj.Ad1 * Xk + obj.Bd1 * Uk - Xk;
             x_pred = sol.x;
         end
 
@@ -94,6 +95,7 @@ classdef PathPlanningMPC < handle
 
         function reset(obj)
             obj.last_Uk = zeros(size(obj.Bd1, 2), 1);
+            obj.last_DXk = [];
         end
     end
 end
