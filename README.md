@@ -7,7 +7,7 @@ A model predictive control stack for autonomous vehicles, written in MATLAB and 
 The project is a two-layer MPC controller for a passenger car driving on a highway-like route (Town04 in CARLA):
 
 - **Path planner** — a mixed-integer QP that runs at 5 Hz. It looks ahead, detects the vehicles around the ego, and plans a lane-keeping / lane-change path that avoids obstacles. The planner works in Frenet coordinates along a reference path.
-- **Trajectory tracker** — a linear MPC that runs at 40 Hz. It follows the path produced by the planner, using a dynamic bicycle model linearized around the operating point. The output is an acceleration and a steering command that get mapped to CARLA throttle/brake/steer.
+- **Trajectory tracker** — a linear MPC that runs at 50 Hz. It follows the path produced by the planner, using a dynamic bicycle model linearized around the car's current speed. The output is an acceleration and a steering command that get mapped to CARLA throttle/brake/steer.
 
 Both controllers live in the repo root (`PathPlanningMPC.m`, `TrajectoryTrackingMPC.m`) and share the vehicle models under `vehicle_models/`.
 

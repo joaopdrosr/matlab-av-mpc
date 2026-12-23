@@ -74,18 +74,24 @@ classdef TrajectoryTrackingMPC < handle
         % -----------------------------------------------------------------
         function initialize(obj)
             % Build QP matrices and initialise internal state to zero.
+            obj.build_matrices();
+            obj.reset();
+        end
+
+        % -----------------------------------------------------------------
+        function set_model(obj, Ad, Bd)
+            % Change the prediction model and keep the internal state.
+            obj.Ad = Ad;
+            obj.Bd = Bd;
+            obj.build_matrices();
+        end
+
+        % -----------------------------------------------------------------
+        function build_matrices(obj)
             [obj.Phi_t, obj.Gn_t, obj.Aqp_t, obj.Hqp_t, obj.Umin_t, obj.Umax_t] = ...
                 matrices_ss_dx_mimo_constraints_car_trajectory_tracking( ...
                     obj.Ad, obj.Bd, obj.Cd, obj.N2, obj.M2, ...
                     obj.Q, obj.R, obj.umin, obj.umax);
-
-            n_t = size(obj.Ad, 1);
-            p_t = size(obj.Bd, 2);
-            q_t = size(obj.Cd, 1);
-
-            obj.last_Xk = zeros(n_t, 1);
-            obj.last_Uk = zeros(p_t, 1);
-            obj.last_DXk = zeros(n_t, 1);
         end
 
         % -----------------------------------------------------------------

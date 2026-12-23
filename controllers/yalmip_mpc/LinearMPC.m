@@ -112,6 +112,11 @@ classdef LinearMPC < handle
             self.last_DXk = self.Ad * Xk + self.Bd * Uk - Xk;
         end
 
+        function set_model(self, Ad, Bd)
+            self.Ad = Ad;
+            self.Bd = Bd;
+        end
+
         function reset(self)
             self.last_Uk  = zeros(self.nu, 1);
             self.last_DXk = zeros(self.nx, 1);

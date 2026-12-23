@@ -51,6 +51,7 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
     s_ref = 0.0;
 
     accel_cmd = 0.0;
+    v_model = s.VX_REF;   % speed of the tracking model
     steer_cmd = 0.0;
 
     k = 0;
@@ -98,7 +99,7 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
                     s.DT_PLANNER, s.MAX_OBSTACLES, s.OBSTACLE_MIN_DIST, ...
                     s.OBSTACLE_LOOKAHEAD, s.OBSTACLE_NEAR_LANE_RANGE, ...
                     s.OBSTACLE_BASE_LENGTH, s.OBSTACLE_WIDTH, ...
-                    s.OBSTACLE_LENGTH_SPEED_SCALE, s_spawn, ego.vx);
+                    s_spawn);
 
                 % Debug output
                 fprintf('\n[DEBUG] Time: %.2f s\n', sim_time);
@@ -234,6 +235,12 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
 
                 % --- Solve tracking MPC ---
                 t_start = tic;
+                if abs(max(ego.vx, s.MODEL_MIN_SPEED) - v_model) > s.MODEL_SPEED_STEP
+                    % The steering response depends on the speed
+                    v_model = max(ego.vx, s.MODEL_MIN_SPEED);
+                    [~, ~, Ad, Bd] = tracking_model(v_model, s);
+                    tracker.set_model(Ad, Bd);
+                end
                 [u_track, ~] = tracker.solve(Y_ref', x_k);
                 logs.sol_time(end+1) = toc(t_start);
 
@@ -273,7 +280,7 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
             ctrl.brake = 0.0;
         else
             ctrl.throttle = 0.0;
-            ctrl.brake = min(-accel_cmd / s.ACCEL_MAX_NORM, 1.0);
+            ctrl.brake = min(-accel_cmd / s.BRAKE_MAX_NORM, 1.0);
         end
         ctrl.steer = max(min(steer_cmd, 1.0), -1.0);
         vehicle.apply_control(ctrl);
@@ -360,7 +367,7 @@ end
 % -----------------------------------------------------------------
 function obs_struct = get_obstacles(traffic, predictor, ego, refPath, N, dt, ...
     max_obs, min_dist, lookahead, near_lane_range, obs_L, obs_W, ...
-    obs_len_scale, s_spawn, ego_vx)
+    s_spawn)
 % Build obstacle struct array for the planner.
 %
 %   EGO RESPONSIBILITY POLICY:
@@ -445,9 +452,7 @@ function obs_struct = get_obstacles(traffic, predictor, ego, refPath, N, dt, ...
             traj_s(j) = s0 + spd * t_j + 0.5 * ax_v * t_j^2;
         end
 
-        % Length scaling uses EGO speed, matching python_port runner.py:
-        %   L = base_length + scale * vx_body * DT_PLANNER
-        obs_struct(idx).L   = obs_L + obs_len_scale * ego_vx * dt;
+        obs_struct(idx).L   = obs_L;
         obs_struct(idx).W   = obs_W;
         obs_struct(idx).V_x = spd;
         obs_struct(idx).P_x = traj_s;

@@ -49,7 +49,6 @@ s.OBSTACLE_MIN_DIST          = 2.0;     % min distance ahead (matches sim script
 s.OBSTACLE_GHOST_LOOKAHEAD   = 1000.0; % s of the ghost (absent) obstacle
 s.OBSTACLE_BASE_LENGTH       = 5.0;
 s.OBSTACLE_WIDTH             = 2.5;     % matches python_port settings.py
-s.OBSTACLE_LENGTH_SPEED_SCALE= 1.0;
 
 % --- Trajectory prediction (Trajectron++) ---
 % true  -> each car is one box that grows to cover its predicted futures;
@@ -77,7 +76,8 @@ s.VEHICLE_MASS   = 1845.0;
 s.VEHICLE_IZ     = 2747.0;
 s.LF             = 1.168;
 s.LR             = 1.836;
-s.ACCEL_MAX_NORM = 5.0;
+s.ACCEL_MAX_NORM = 5.0;      % m/s^2 at full throttle
+s.BRAKE_MAX_NORM = 10.0;     % m/s^2 at full brake
 
 % --- Lateral acceleration filter (RLS) ---
 s.AY_CLAMP_MAX  = 20.0;
@@ -100,11 +100,13 @@ s.C_r                = 36000.0;
 
 % --- Planner / MPC timing ---
 s.DT_PLANNER     = 0.2;
-s.DT_MPC         = 0.025;
+s.DT_MPC         = 0.02;     % must be a multiple of FIXED_DELTA_SECONDS
 s.N_planner      = 10;
 s.M_planner      = 5;
 s.mpc_horizon    = 40;
 s.mpc_control    = 5;
+s.MODEL_SPEED_STEP = 0.5;    % m/s, update the tracking model when the speed changes this much
+s.MODEL_MIN_SPEED  = 3.0;    % m/s, lowest speed of the tracking model
 
 % planner_steps / mpc_steps are derived (number of CARLA ticks):
 s.planner_steps  = round(s.DT_PLANNER / s.FIXED_DELTA_SECONDS);
@@ -115,7 +117,7 @@ s.Q_diag = [1.0; 0.0; 1.0; 0.0; 1.0];
 s.R_diag = [20.0; 20.0];
 
 % --- Control limits ---
-s.lbu = [-5.0; -deg2rad(5)];
+s.lbu = [-10.0; -deg2rad(5)];
 s.ubu = [ 5.0;  deg2rad(5)];
 
 % --- Controller implementations ---

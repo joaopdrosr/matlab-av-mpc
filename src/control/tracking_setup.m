@@ -26,20 +26,13 @@ function [Ad, Bd, Cd, tracker, xo, uo] = tracking_setup(s)
     uo = [0; 0];
 
     % --- Linearize bicycle model at equilibrium ---
-    params = [s.C_f; s.C_r; 0.0];
-    [Ac, Bc] = lin_dynamic_bicycle_frenet(xo, uo, params);
+    %   The simulation loop updates it when the speed changes.
+    [Ac, Bc, Ad, Bd] = tracking_model(s.VX_REF, s);
 
     % --- Output matrix: select [vx, wz, ye, epsi, s] (drop vy) ---
-    Cc = diag([1, 0, 1, 1, 1, 1]);
-    Cc = Cc(any(Cc, 2), :);
-    Dc = zeros(size(Cc, 1), 2);
-
-    % --- Discretize (zero-order hold) ---
-    sys = c2d(ss(Ac, Bc, Cc, Dc), s.DT_MPC, 'zoh');
-    Ad = sys.A;
-    Bd = sys.B;
-    Cd = sys.C;
-    Dd = sys.D;
+    Cd = diag([1, 0, 1, 1, 1, 1]);
+    Cd = Cd(any(Cd, 2), :);
+    Dd = zeros(size(Cd, 1), 2);
 
     % --- Create tracker object ---
     switch s.TRACKER_TYPE
