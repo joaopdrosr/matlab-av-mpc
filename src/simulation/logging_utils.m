@@ -45,7 +45,8 @@ function logs = init_logs()
     logs.cov_history = [];
     logs.sol_time = [];
     logs.planner_sol_time = [];
-    logs.debug_log = [];
+    logs.debug_log = struct('time', {}, 's_ego', {}, 'vx_ego', {}, ...
+        's_planner', {}, 'vx_planner', {});
     logs.obstacle_log = {};
 end
 
