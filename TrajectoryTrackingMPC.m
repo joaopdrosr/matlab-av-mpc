@@ -115,7 +115,7 @@ classdef TrajectoryTrackingMPC < handle
             q_t = size(obj.Cd, 1);
             n_t = size(obj.Ad, 1);
 
-            inputs = [yref; DXk; yk; obj.last_Uk];
+            inputs = [yref(:); DXk; yk; obj.last_Uk];
 
             % --- Call QP solver ---
             duk = mpc_ss_dx_mimo_constraints_car_trajectory_tracking( ...

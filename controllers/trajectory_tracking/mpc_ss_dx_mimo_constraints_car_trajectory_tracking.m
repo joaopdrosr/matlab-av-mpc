@@ -13,15 +13,13 @@ function sys = mpc_ss_dx_mimo_constraints_car_trajectory_tracking(inputs,Phi_t,G
 %
 % Author: �caro Bezerra Viana
 
-yref = inputs(1:q_t); % yref(k)
-dxk = inputs(q_t+1:q_t+n_t);  % dx(k)
-yk = inputs(q_t+n_t+1:q_t+n_t+q_t); % y(k)
-uk1 = inputs(q_t+n_t+q_t+1:q_t+n_t+q_t+p_t); %u(k-1)
+Yref = inputs(1:q_t*Nt); % reference over the horizon
+i0 = q_t*Nt;
+dxk = inputs(i0+1:i0+n_t);  % dx(k)
+yk = inputs(i0+n_t+1:i0+n_t+q_t); % y(k)
+uk1 = inputs(i0+n_t+q_t+1:i0+n_t+q_t+p_t); %u(k-1)
 
 xik = [dxk;yk]; % Augmented state xi(k)
-
-% % % Future values of the reference
-Yref = repmat(yref,Nt,1);
 
 % % Free response
 F = Phi_t*xik;

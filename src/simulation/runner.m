@@ -234,7 +234,7 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
 
                 % --- Solve tracking MPC ---
                 t_start = tic;
-                [u_track, ~] = tracker.solve(Y_ref(1,:)', x_k);
+                [u_track, ~] = tracker.solve(Y_ref', x_k);
                 logs.sol_time(end+1) = toc(t_start);
 
                 accel_cmd = u_track(1);

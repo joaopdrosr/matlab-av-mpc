@@ -48,7 +48,7 @@ classdef YALMIP_Tracker < LinearMPC
             yk  = self.Cd * Xk;
             DXk = self.last_DXk;
 
-            inputs = {DXk, yk, yref, self.Ad, self.Bd, self.Cd, self.last_Uk};
+            inputs = {DXk, yk, yref(:, 1), self.Ad, self.Bd, self.Cd, self.last_Uk};
             [solutions, err] = self.opt{inputs};
 
             if err ~= 0
