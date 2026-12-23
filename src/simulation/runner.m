@@ -91,8 +91,8 @@ function runner(world, vehicle, spectator, s, refPath, s_vec, kappa_vec, ...
 
                 % Update obstacle slots.
                 % Responsibility policy:
-                %   1. Ego avoids vehicles AHEAD in the NEAR LANES (ego lane
-                %      + adjacent lanes, defined by OBSTACLE_NEAR_LANE_RANGE).
+                %   1. Ego avoids vehicles AHEAD, sideways up to
+                %      OBSTACLE_NEAR_LANE_RANGE (all lanes of the road).
                 %   2. Vehicles BEHIND in the same lane are responsible to
                 %      avoid the ego, so they are never added as obstacles.
                 planner.obs = get_obstacles(traffic, predictor, ego, refPath, s.N_planner, ...
@@ -373,7 +373,7 @@ function obs_struct = get_obstacles(traffic, predictor, ego, refPath, N, dt, ...
 %   EGO RESPONSIBILITY POLICY:
 %     1. The ego vehicle is responsible to avoid collisions with vehicles
 %        AHEAD (0 < d_fwd < lookahead) and in the NEAR LANES
-%        (|d_lat| < near_lane_range, i.e. the ego lane plus adjacent lanes).
+%        (|d_lat| < near_lane_range, i.e. all lanes of the road).
 %     2. Vehicles BEHIND (d_fwd < 0), including those in the same lane,
 %        are responsible to avoid the ego and are therefore NEVER treated
 %        as obstacles here.
@@ -428,7 +428,7 @@ function obs_struct = get_obstacles(traffic, predictor, ego, refPath, N, dt, ...
         %     vehicles are never obstacles -- they are responsible for
         %     avoiding the ego)
         %   - d_fwd <  lookahead : within planning horizon
-        %   - d_lat <  near_lane_range : ego lane + adjacent lanes
+        %   - d_lat <  near_lane_range : all lanes of the road
         if d_fwd >= min_dist && d_fwd < lookahead && d_lat < near_lane_range
             speed_v = hypot(vx_v, vy_v);
             nearby(end+1, :) = [s_v, ye_v, d_fwd, speed_v, ax_v, psi_v, double(veh.id)]; %#ok<AGROW>

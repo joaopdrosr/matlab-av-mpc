@@ -39,12 +39,12 @@ s.OBSTACLE_LOOKAHEAD         = 120.0;
 s.OBSTACLE_LATERAL_RANGE     = 12.0;
 % EGO RESPONSIBILITY POLICY:
 %   1. The ego vehicle is responsible to avoid collisions with vehicles that
-%      are AHEAD and in the NEAR LANES (ego lane + adjacent lanes).
+%      are AHEAD, in any lane of the road.
 %   2. Vehicles BEHIND in the SAME lane are responsible to avoid the ego, so
 %      they are never treated as obstacles.
-% OBSTACLE_NEAR_LANE_RANGE: lateral offset (m) that defines the "near lanes";
-%   covers the ego's lane plus one adjacent lane on each side (~1.5 lane widths).
-s.OBSTACLE_NEAR_LANE_RANGE   = 5.5;
+% OBSTACLE_NEAR_LANE_RANGE: lateral offset (m) up to which a car counts;
+%   14 m = all 4 lanes, so no car appears suddenly beside the ego in a lane change.
+s.OBSTACLE_NEAR_LANE_RANGE   = 14.0;
 s.OBSTACLE_MIN_DIST          = 2.0;     % min distance ahead (matches sim script)
 s.OBSTACLE_GHOST_LOOKAHEAD   = 1000.0; % s of the ghost (absent) obstacle
 s.OBSTACLE_BASE_LENGTH       = 5.0;
