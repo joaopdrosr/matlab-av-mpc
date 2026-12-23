@@ -34,6 +34,7 @@ class TrajectoryPredictor:
         self.times = dt * np.arange(int(steps))   # 0, dt, 2*dt, ...
         self.client = TrajectronClient("localhost", int(port), model=model, horizon_sec=dt * int(steps))
         self.client.set_map(**carla_map(world.get_map()))
+        self.started = False
 
     def update(self):
         """Sends the current cars. Call it at every planner step: the model needs 2 s of history."""
@@ -41,9 +42,19 @@ class TrajectoryPredictor:
         distance = np.linalg.norm(np.array(xy) - xy[ids.index(self.ego.id)], axis=1)
         near = np.flatnonzero(distance < SENSING_RANGE)
         self.now = {ids[i]: (xy[i], headings[i]) for i in near}
-        self.client.update([ids[i] for i in near], [xy[i] for i in near],
-                           [headings[i] for i in near], [types[i] for i in near],
-                           t=self.world.get_snapshot().timestamp.elapsed_seconds)
+        now = self.world.get_snapshot().timestamp.elapsed_seconds
+        cars = [ids[i] for i in near]
+        xy, headings, types = [xy[i] for i in near], [headings[i] for i in near], [types[i] for i in near]
+
+        if not self.started:
+            # Without a past, the model thinks every car is standing still.
+            # Give each one 2 s of driving at its current speed.
+            speed = [self.world.get_actor(car).get_velocity() for car in cars]
+            speed = np.array([[v.x, -v.y] for v in speed])    # the model's y points left
+            for ago in np.arange(2.0, 0.0, -0.1):
+                self.client.update(cars, xy - ago * speed, headings, types, t=now - ago)
+            self.started = True
+        self.client.update(cars, xy, headings, types, t=now)
 
     def predict(self, car_ids):
         """
