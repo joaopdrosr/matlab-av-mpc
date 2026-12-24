@@ -31,8 +31,7 @@ classdef TrajectoryTrackingMPC < handle
         Hqp_t       % QP Hessian
         Umin_t      % lower bound on control increments (QP)
         Umax_t      % upper bound on control increments (QP)
-        last_Xk     % last full state (for DXk = Xk - Xk_prev)
-        last_DXk     % last output
+        last_Xk     % last measured state (for DXk = Xk - last_Xk)
         last_Uk     % last applied control
     end
 
@@ -113,8 +112,11 @@ classdef TrajectoryTrackingMPC < handle
             % where DXk = Xk_current - Xk_previous  (full state increment)
 
             % --- Compute current output and state increment ---
+            if isempty(obj.last_Xk)
+                obj.last_Xk = Xk;      % first call: no previous state, so DXk = 0
+            end
             yk  = obj.Cd * Xk;
-            DXk = obj.last_DXk;    % full state delta (matches reference: DXk2 = xk2 - Xk2)
+            DXk = Xk - obj.last_Xk;    % measured, so it includes what the model leaves out (road curvature)
 
             % --- Build solver input vector ---
             p_t = size(obj.Bd, 2);
@@ -137,19 +139,13 @@ classdef TrajectoryTrackingMPC < handle
 
             % Store current values for next iteration delta computation
             obj.last_Xk = Xk;
-            yk1 = obj.Ad*Xk + obj.Bd*Uk;
-            obj.last_DXk = yk1 - Xk;
         end
 
         % -----------------------------------------------------------------
         function reset(obj)
             % Reset internal state (useful between episodes / scenarios).
-            n_t = size(obj.Ad, 1);
-            p_t = size(obj.Bd, 2);
-            q_t = size(obj.Cd, 1);
-            obj.last_Xk = zeros(n_t, 1);
-            obj.last_Uk = zeros(p_t, 1);
-            obj.last_DXk = zeros(n_t, 1);
+            obj.last_Xk = [];
+            obj.last_Uk = zeros(size(obj.Bd, 2), 1);
         end
     end
 end
